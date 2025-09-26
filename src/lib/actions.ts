@@ -82,7 +82,7 @@ export async function signup(prevState: any, formData: FormData) {
         displayName: name,
     });
   } catch (e: unknown) {
-    if (e instanceof FirebaseError && e.code === 'auth/email-already-exists') {
+    if (typeof e === 'object' && e !== null && 'code' in e && e.code === 'auth/email-already-exists') {
         return { error: 'An account with this email already exists.' };
     }
     console.error(e);
