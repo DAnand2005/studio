@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { redirect } from 'next/navigation';
 import { generateInterviewQuestions } from '@/ai/flows/generate-interview-questions';
 import { provideInterviewFeedback, type ProvideInterviewFeedbackOutput } from '@/ai/flows/provide-interview-feedback';
+import { sendConfirmationEmail } from '@/ai/flows/send-confirmation-email';
 
 const scheduleInterviewSchema = z.object({
   role: z.string().min(1, 'Role is required.'),
@@ -33,34 +34,12 @@ export async function scheduleInterview(
   const { role, datetime, email } = validatedFields.data;
 
   try {
-    // In a real application, you would save this to a database
-    // and schedule a reminder email.
-    // For this demo, we'll just log it and redirect.
+    // In a real application, you would save this to a database.
     console.log(`Interview scheduled for ${role} at ${datetime} for ${email}.`);
 
-    // We can still generate some generic questions for the role.
-    const questionsResult = await generateInterviewQuestions({ resumeText: `Role: ${role}` });
+    // Send confirmation email immediately.
+    await sendConfirmationEmail({ role, datetime, email });
 
-    const interviewData = {
-      questions: questionsResult.interviewQuestions,
-      jobDescription: role,
-      resumeText: `Role: ${role}`
-    };
-
-    const encodedData = Buffer.from(JSON.stringify(interviewData)).toString('base64');
-    
-    // Storing the scheduled interview in a mock way for the schedule page
-    // This would be a database write in a real app.
-    const scheduledInterview = {
-        role,
-        datetime,
-        email,
-        interviewData: encodedData,
-        status: 'Scheduled'
-    }
-    
-    // For the purpose of this demo, we are not persisting this data.
-    // We will just redirect to the schedule page.
     return { success: true };
 
   } catch (e) {
