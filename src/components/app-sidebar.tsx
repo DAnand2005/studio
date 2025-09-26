@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, PlusCircle, User } from 'lucide-react';
+import { CalendarClock, Home, PlusCircle, User } from 'lucide-react';
 
 import {
   Sidebar,
@@ -49,6 +49,18 @@ export function AppSidebar() {
             <Link href="/dashboard/interview/new">
               <PlusCircle />
               <span>New Interview</span>
+            </Link>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+        <SidebarMenuItem>
+          <SidebarMenuButton
+            asChild
+            isActive={pathname.startsWith('/dashboard/schedule')}
+            tooltip={{ children: 'My Schedule' }}
+          >
+            <Link href="/dashboard/schedule">
+              <CalendarClock />
+              <span>My Schedule</span>
             </Link>
           </SidebarMenuButton>
         </SidebarMenuItem>

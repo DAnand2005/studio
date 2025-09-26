@@ -2,73 +2,85 @@
 
 import { z } from 'zod';
 import { redirect } from 'next/navigation';
-import { analyzeResumeForInterview, type AnalyzeResumeForInterviewOutput } from '@/ai/flows/resume-analysis-for-interview';
-import { generateInterviewQuestions, type GenerateInterviewQuestionsOutput } from '@/ai/flows/generate-interview-questions';
+import { generateInterviewQuestions } from '@/ai/flows/generate-interview-questions';
 import { provideInterviewFeedback, type ProvideInterviewFeedbackOutput } from '@/ai/flows/provide-interview-feedback';
 
-const formSchema = z.object({
-  jobDescription: z.string().optional(),
-  resume: z.instanceof(File),
+const scheduleInterviewSchema = z.object({
+  role: z.string().min(1, 'Role is required.'),
+  datetime: z.string().min(1, 'Date and time are required.'),
+  email: z.string().email('Invalid email address.'),
 });
 
-interface CreateInterviewState {
+interface ScheduleInterviewState {
   error?: string;
+  success?: boolean;
 }
 
-export async function createInterview(
-  prevState: CreateInterviewState,
+export async function scheduleInterview(
+  prevState: ScheduleInterviewState,
   formData: FormData
-): Promise<CreateInterviewState> {
-  const validatedFields = formSchema.safeParse({
-    jobDescription: formData.get('jobDescription'),
-    resume: formData.get('resume'),
+): Promise<ScheduleInterviewState> {
+  const validatedFields = scheduleInterviewSchema.safeParse({
+    role: formData.get('role'),
+    datetime: formData.get('datetime'),
+    email: formData.get('email'),
   });
 
   if (!validatedFields.success) {
-    return { error: 'Invalid form data. Please check your inputs.' };
-  }
-
-  const { resume, jobDescription } = validatedFields.data;
-
-  if (resume.size === 0) {
-    return { error: 'Resume file is required.' };
+    return { error: validatedFields.error.flatten().fieldErrors.role?.[0] || validatedFields.error.flatten().fieldErrors.datetime?.[0] || validatedFields.error.flatten().fieldErrors.email?.[0] || 'Invalid form data.' };
   }
   
-  if (resume.type !== 'application/pdf' && resume.type !== 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
-      return { error: 'Invalid file type. Please upload a PDF or DOCX file.'};
-  }
+  const { role, datetime, email } = validatedFields.data;
 
   try {
-    const resumeBuffer = await resume.arrayBuffer();
-    const resumeBase64 = Buffer.from(resumeBuffer).toString('base64');
-    const resumeDataUri = `data:${resume.type};base64,${resumeBase64}`;
-    
-    const analysisResult = await analyzeResumeForInterview({ resumeDataUri, jobDescription });
+    // In a real application, you would save this to a database
+    // and schedule a reminder email.
+    // For this demo, we'll just log it and redirect.
+    console.log(`Interview scheduled for ${role} at ${datetime} for ${email}.`);
 
-    const questionsResult = await generateInterviewQuestions({ 
-        resumeText: analysisResult.experience, 
-        jobDescription 
-    });
+    // We can still generate some generic questions for the role.
+    const questionsResult = await generateInterviewQuestions({ resumeText: `Role: ${role}` });
 
     const interviewData = {
-      analysis: analysisResult,
       questions: questionsResult.interviewQuestions,
-      jobDescription: jobDescription,
-      resumeText: analysisResult.experience 
+      jobDescription: role,
+      resumeText: `Role: ${role}`
     };
 
     const encodedData = Buffer.from(JSON.stringify(interviewData)).toString('base64');
     
-    redirect(`/dashboard/interview/session?data=${encodedData}`);
+    // Storing the scheduled interview in a mock way for the schedule page
+    // This would be a database write in a real app.
+    const scheduledInterview = {
+        role,
+        datetime,
+        email,
+        interviewData: encodedData,
+        status: 'Scheduled'
+    }
+    
+    // For the purpose of this demo, we are not persisting this data.
+    // We will just redirect to the schedule page.
+    return { success: true };
 
   } catch (e) {
     console.error(e);
-    return { error: 'Failed to process resume and generate questions. Please try again.' };
+    return { error: 'Failed to schedule interview. Please try again.' };
   }
 }
 
+export async function createInterview(
+  prevState: any,
+  formData: FormData
+): Promise<any> {
+    // This function is no longer used for scheduling.
+    // It can be kept for other purposes or removed.
+    // For now, let's keep it but it's not active in the new flow.
+    return { error: 'This action is deprecated.' };
+}
+
+
 export interface InterviewData {
-    analysis: AnalyzeResumeForInterviewOutput;
     questions: string[];
     jobDescription?: string;
     resumeText?: string;
