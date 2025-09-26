@@ -118,7 +118,7 @@ export default function InterviewSession({ interviewData }: { interviewData: Int
     }
     speechSynthesis.cancel();
 
-    const result = await getFeedback(transcript, interviewData.jobDescription, interviewData.analysis.experience);
+    const result = await getFeedback(transcript, interviewData.jobDescription, interviewData.resumeText);
     if(result.success && result.data){
         router.push(`/dashboard/interview/results?data=${result.data}`);
     } else {

@@ -43,16 +43,15 @@ export async function createInterview(
     const resumeBase64 = Buffer.from(resumeBuffer).toString('base64');
     const resumeDataUri = `data:${resume.type};base64,${resumeBase64}`;
     
-    const [analysisResult, questionsResult] = await Promise.all([
-      analyzeResumeForInterview({ resumeDataUri, jobDescription }),
-      generateInterviewQuestions({ resumeText: 'Resume content is being analyzed from the file.', jobDescription }),
-    ]);
+    const analysisResult = await analyzeResumeForInterview({ resumeDataUri, jobDescription });
+
+    const questionsResult = await generateInterviewQuestions({ resumeText: analysisResult.experience, jobDescription });
 
     const interviewData = {
       analysis: analysisResult,
       questions: questionsResult.interviewQuestions,
       jobDescription: jobDescription,
-      resumeText: "Resume text extracted from file." // Placeholder as we don't need full text on client
+      resumeText: analysisResult.experience 
     };
 
     const encodedData = Buffer.from(JSON.stringify(interviewData)).toString('base64');
@@ -69,6 +68,7 @@ export interface InterviewData {
     analysis: AnalyzeResumeForInterviewOutput;
     questions: string[];
     jobDescription?: string;
+    resumeText?: string;
 }
 
 export interface FeedbackData {
