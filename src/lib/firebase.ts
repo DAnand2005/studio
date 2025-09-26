@@ -1,3 +1,4 @@
+'use server';
 import { initializeApp, getApps, getApp, FirebaseOptions } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import admin from 'firebase-admin';
@@ -13,7 +14,7 @@ const firebaseConfig: FirebaseOptions = {
   "messagingSenderId": "1080112782399"
 };
 
-// Initialize Firebase for client-side usage (if needed)
+// Initialize Firebase for client-side usage
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 const auth = getAuth(app);
 
