@@ -1,12 +1,30 @@
 'use server';
 
-import { z } from 'zod';
 import { redirect } from 'next/navigation';
-import { generateInterviewQuestions } from '@/ai/flows/generate-interview-questions';
-import { provideInterviewFeedback, type ProvideInterviewFeedbackOutput } from '@/ai/flows/provide-interview-feedback';
-import { sendConfirmationEmail } from '@/ai/flows/send-confirmation-email';
-import { adminAuth } from './firebase';
 import { cookies } from 'next/headers';
+import { adminAuth } from '@/lib/firebase-admin';
+import { generateInterviewQuestions } from './flows/generate-interview-questions';
+import { provideInterviewFeedback, type ProvideInterviewFeedbackOutput } from './flows/provide-interview-feedback';
+import { sendConfirmationEmail } from './flows/send-confirmation-email';
+import { z } from 'zod';
+
+export async function createSession(idToken: string) {
+  try {
+    const expiresIn = 60 * 60 * 24 * 5 * 1000; // 5 days
+    const sessionCookie = await adminAuth.createSessionCookie(idToken, { expiresIn });
+    cookies().set('session', sessionCookie, { maxAge: expiresIn, httpOnly: true, secure: true });
+    redirect('/dashboard');
+  } catch (error) {
+    console.error('Error creating session:', error);
+    // Redirect to login with an error message
+    redirect('/login?error=session-creation-failed');
+  }
+}
+
+export async function logout() {
+  cookies().delete('session');
+  redirect('/login');
+}
 
 
 const scheduleInterviewSchema = z.object({
@@ -57,25 +75,6 @@ export async function scheduleInterview(
     return { error: 'Failed to schedule interview. Please try again.' };
   }
 }
-
-export async function createSession(idToken: string) {
-  try {
-    const expiresIn = 60 * 60 * 24 * 5 * 1000; // 5 days
-    const sessionCookie = await adminAuth.createSessionCookie(idToken, { expiresIn });
-    cookies().set('session', sessionCookie, { maxAge: expiresIn, httpOnly: true, secure: true });
-    redirect('/dashboard');
-  } catch (error) {
-    console.error('Error creating session:', error);
-    // Redirect to login with an error message
-    redirect('/login?error=session-creation-failed');
-  }
-}
-
-export async function logout() {
-  cookies().delete('session');
-  redirect('/login');
-}
-
 
 export interface InterviewData {
     questions: string[];
