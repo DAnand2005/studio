@@ -12,6 +12,8 @@ import { AlertCircle, Loader2 } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Link from 'next/link';
 import { AISpeakLogo } from '@/components/icons';
+import { useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
 
 function SubmitButton({ text }: { text: string }) {
   const { pending } = useFormStatus();
@@ -29,9 +31,11 @@ function SubmitButton({ text }: { text: string }) {
   );
 }
 
-export default function LoginPage() {
+function LoginPageContent() {
   const [loginState, loginAction] = useActionState(login, { error: undefined });
   const [signupState, signupAction] = useActionState(signup, { error: undefined });
+  const searchParams = useSearchParams();
+  const message = searchParams.get('message');
 
   return (
     <div className="flex min-h-screen w-full flex-col items-center justify-center bg-muted/40 p-4">
@@ -51,6 +55,13 @@ export default function LoginPage() {
               <CardDescription>Enter your credentials to access your account.</CardDescription>
             </CardHeader>
             <CardContent>
+              {message && (
+                <Alert variant="default" className="mb-4 bg-green-500/10 border-green-500/50 text-green-700 dark:text-green-400">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertTitle>Success</AlertTitle>
+                  <AlertDescription>{message}</AlertDescription>
+                </Alert>
+              )}
               <form action={loginAction} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="email">Email</Label>
@@ -113,4 +124,12 @@ export default function LoginPage() {
       </p>
     </div>
   );
+}
+
+export default function LoginPage() {
+    return (
+        <Suspense fallback={<div>Loading...</div>}>
+            <LoginPageContent />
+        </Suspense>
+    )
 }

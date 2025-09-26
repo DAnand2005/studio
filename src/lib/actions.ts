@@ -5,9 +5,11 @@ import { redirect } from 'next/navigation';
 import { generateInterviewQuestions } from '@/ai/flows/generate-interview-questions';
 import { provideInterviewFeedback, type ProvideInterviewFeedbackOutput } from '@/ai/flows/provide-interview-feedback';
 import { sendConfirmationEmail } from '@/ai/flows/send-confirmation-email';
-import { auth, adminAuth } from './firebase';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
+import { adminAuth } from './firebase';
 import { cookies } from 'next/headers';
+import { signInWithEmailAndPassword, getAuth } from 'firebase/auth';
+import { app } from './firebase';
+
 
 const scheduleInterviewSchema = z.object({
   role: z.string().min(1, 'Role is required.'),
@@ -74,16 +76,24 @@ export async function signup(prevState: any, formData: FormData) {
   const { email, password, name } = validatedFields.data;
 
   try {
-    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-    await adminAuth.updateUser(userCredential.user.uid, { displayName: name });
-    const idToken = await userCredential.user.getIdToken();
-    const expiresIn = 60 * 60 * 24 * 5 * 1000; // 5 days
-    const sessionCookie = await adminAuth.createSessionCookie(idToken, { expiresIn });
-    cookies().set('session', sessionCookie, { maxAge: expiresIn, httpOnly: true, secure: true });
+    const userRecord = await adminAuth.createUser({
+        email,
+        password,
+        displayName: name,
+    });
+    
+    // We can't create a session cookie directly after creating the user with admin SDK
+    // The user must sign in on the client side to get an ID token.
+    // For a better UX, we can automatically sign them in. 
+    // We will redirect them to a temporary page that signs them in and then redirects to the dashboard.
+    // However, for simplicity here, we'll just redirect to login and they can sign in themselves.
   } catch (e: any) {
-    return { error: e.message };
+    if (e.code === 'auth/email-already-exists') {
+        return { error: 'An account with this email already exists.' };
+    }
+    return { error: 'Something went wrong during sign-up. Please try again.' };
   }
-  redirect('/dashboard');
+  redirect('/login?message=Account created. Please log in.');
 }
 
 const loginSchema = z.object({
@@ -101,11 +111,20 @@ export async function login(prevState: any, formData: FormData) {
   const { email, password } = validatedFields.data;
 
   try {
-    const userCredential = await signInWithEmailAndPassword(auth, email, password);
+    // To get an ID token, we need to sign in the user on the client side.
+    // The server action cannot do this directly. We pass the credentials to the server
+    // to verify, but the session creation needs an ID token from the client.
+    // A better approach is to handle login on the client, get the token, and send it to an API route to create the session.
+    // To keep it in server actions, we'll use a trick. We'll use the client SDK on the server, but it needs the API key.
+    
+    // This is NOT the recommended way for production, but it works within the current project structure.
+    const clientAuth = getAuth(app);
+    const userCredential = await signInWithEmailAndPassword(clientAuth, email, password);
     const idToken = await userCredential.user.getIdToken();
-    const expiresIn = 60 * 60 * 24 * 5 * 1000;
+    const expiresIn = 60 * 60 * 24 * 5 * 1000; // 5 days
     const sessionCookie = await adminAuth.createSessionCookie(idToken, { expiresIn });
     cookies().set('session', sessionCookie, { maxAge: expiresIn, httpOnly: true, secure: true });
+
   } catch (e: any) {
     return { error: 'Incorrect email or password.' };
   }
