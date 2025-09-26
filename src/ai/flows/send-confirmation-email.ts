@@ -10,14 +10,20 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 import { format } from 'date-fns';
+import nodemailer from 'nodemailer';
 
 const SendConfirmationEmailInputSchema = z.object({
-  email: z.string().email().describe('The recipient\'s email address.'),
+  email: z.string().email().describe("The recipient's email address."),
   role: z.string().describe('The role for which the interview is scheduled.'),
   datetime: z.string().describe('The date and time of the interview in ISO format.'),
 });
 
 export type SendConfirmationEmailInput = z.infer<typeof SendConfirmationEmailInputSchema>;
+
+const EmailContentSchema = z.object({
+    subject: z.string().describe('The subject line of the email.'),
+    body: z.string().describe('The HTML body content of the email.'),
+});
 
 export async function sendConfirmationEmail(
   input: SendConfirmationEmailInput
@@ -27,26 +33,18 @@ export async function sendConfirmationEmail(
 
 const prompt = ai.definePrompt({
   name: 'sendConfirmationEmailPrompt',
-  input: {schema: SendConfirmationEmailInputSchema},
-  prompt: `You are an email assistant. Generate a confirmation email for a mock interview.
+  input: {schema: z.object({
+    role: z.string(),
+    formattedDateTime: z.string(),
+  })},
+  output: {schema: EmailContentSchema},
+  prompt: `You are an email assistant. Generate the subject and a professional, friendly HTML body for a mock interview confirmation email.
 
-To: {{email}}
-Subject: Confirmation for your Mock Interview for {{role}}
+Role: {{role}}
+Date & Time: {{formattedDateTime}}
 
-Hi,
-
-This email confirms that your mock interview for the **{{role}}** position has been scheduled.
-
-**Interview Details:**
-- **Date & Time:** {{datetime}}
-- **Duration:** Approximately 30 minutes
-
-You will receive another email with a link to join the session 3 hours before your scheduled time.
-
-We look forward to helping you practice!
-
-Best regards,
-The AISpeak Team`,
+Generate the subject and body. The body should be nicely formatted HTML.
+`,
 });
 
 const sendConfirmationEmailFlow = ai.defineFlow(
@@ -55,18 +53,43 @@ const sendConfirmationEmailFlow = ai.defineFlow(
     inputSchema: SendConfirmationEmailInputSchema,
   },
   async (input) => {
+    const formattedDateTime = format(new Date(input.datetime), "eeee, MMMM do, yyyy 'at' p");
+
     const { output } = await prompt({
-        ...input,
-        // Format the date for the email body
-        datetime: format(new Date(input.datetime), "eeee, MMMM do, yyyy 'at' p"),
+        role: input.role,
+        formattedDateTime: formattedDateTime,
     });
 
-    console.log("Email content generated:", output);
+    if (!output) {
+      console.error('Failed to generate email content.');
+      return;
+    }
 
-    // In a real application, you would integrate an email sending service here.
-    // For example, using a tool like Nodemailer or an API like SendGrid.
-    // e.g., await emailTool.send({ to: input.email, subject: "...", body: output });
+    const { subject, body } = output;
     
-    console.log(`Simulating sending email to ${input.email}`);
+    // In a real application, you would integrate an email sending service here.
+    const transporter = nodemailer.createTransport({
+        service: 'gmail',
+        auth: {
+            user: process.env.GMAIL_EMAIL,
+            pass: process.env.GMAIL_APP_PASSWORD,
+        },
+    });
+
+    const mailOptions = {
+        from: process.env.GMAIL_EMAIL,
+        to: input.email,
+        subject: subject,
+        html: body,
+    };
+
+    try {
+        await transporter.sendMail(mailOptions);
+        console.log(`Confirmation email sent to ${input.email}`);
+    } catch (error) {
+        console.error('Error sending email:', error);
+        // Depending on requirements, you might want to throw an error here
+        // so the calling function knows the email failed to send.
+    }
   }
 );
