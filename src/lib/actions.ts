@@ -43,9 +43,15 @@ export async function createInterview(
     const resumeBase64 = Buffer.from(resumeBuffer).toString('base64');
     const resumeDataUri = `data:${resume.type};base64,${resumeBase64}`;
     
-    const analysisResult = await analyzeResumeForInterview({ resumeDataUri, jobDescription });
+    const analysisPromise = analyzeResumeForInterview({ resumeDataUri, jobDescription });
+    const analysisResult = await analysisPromise;
 
-    const questionsResult = await generateInterviewQuestions({ resumeText: analysisResult.experience, jobDescription });
+    const questionsPromise = generateInterviewQuestions({ 
+        resumeText: analysisResult.experience, 
+        jobDescription 
+    });
+
+    const [questionsResult] = await Promise.all([questionsPromise]);
 
     const interviewData = {
       analysis: analysisResult,
