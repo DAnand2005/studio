@@ -7,8 +7,7 @@ import { provideInterviewFeedback, type ProvideInterviewFeedbackOutput } from '@
 import { sendConfirmationEmail } from '@/ai/flows/send-confirmation-email';
 import { adminAuth } from './firebase';
 import { cookies } from 'next/headers';
-import { signInWithEmailAndPassword, getAuth } from 'firebase/auth';
-import { app } from './firebase';
+import { FirebaseError } from 'firebase-admin';
 
 
 const scheduleInterviewSchema = z.object({
@@ -70,27 +69,23 @@ export async function signup(prevState: any, formData: FormData) {
   const validatedFields = signupSchema.safeParse(Object.fromEntries(formData));
 
   if (!validatedFields.success) {
-    return { error: validatedFields.error.flatten().fieldErrors.password?.[0] || validatedFields.error.flatten().fieldErrors.email?.[0] || validatedFields.error.flatten().fieldErrors.name?.[0] || 'Invalid data.' };
+    const fieldErrors = validatedFields.error.flatten().fieldErrors;
+    return { error: fieldErrors.name?.[0] || fieldErrors.email?.[0] || fieldErrors.password?.[0] || 'Invalid data.' };
   }
 
   const { email, password, name } = validatedFields.data;
 
   try {
-    const userRecord = await adminAuth.createUser({
+    await adminAuth.createUser({
         email,
         password,
         displayName: name,
     });
-    
-    // We can't create a session cookie directly after creating the user with admin SDK
-    // The user must sign in on the client side to get an ID token.
-    // For a better UX, we can automatically sign them in. 
-    // We will redirect them to a temporary page that signs them in and then redirects to the dashboard.
-    // However, for simplicity here, we'll just redirect to login and they can sign in themselves.
-  } catch (e: any) {
-    if (e.code === 'auth/email-already-exists') {
+  } catch (e: unknown) {
+    if (e instanceof FirebaseError && e.code === 'auth/email-already-exists') {
         return { error: 'An account with this email already exists.' };
     }
+    console.error(e);
     return { error: 'Something went wrong during sign-up. Please try again.' };
   }
   redirect('/login?message=Account created. Please log in.');
@@ -100,6 +95,24 @@ const loginSchema = z.object({
   email: z.string().email(),
   password: z.string(),
 });
+
+// This is a simplified fetch to verify password since Admin SDK can't do it directly
+async function verifyPassword(email: string, oobCode: string): Promise<string> {
+  const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKey}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password: oobCode, returnSecureToken: true }),
+  });
+
+  if (!res.ok) {
+    throw new Error('Password verification failed');
+  }
+  
+  const data = await res.json();
+  return data.idToken;
+}
+
 
 export async function login(prevState: any, formData: FormData) {
   const validatedFields = loginSchema.safeParse(Object.fromEntries(formData));
@@ -111,22 +124,28 @@ export async function login(prevState: any, formData: FormData) {
   const { email, password } = validatedFields.data;
 
   try {
-    // To get an ID token, we need to sign in the user on the client side.
-    // The server action cannot do this directly. We pass the credentials to the server
-    // to verify, but the session creation needs an ID token from the client.
-    // A better approach is to handle login on the client, get the token, and send it to an API route to create the session.
-    // To keep it in server actions, we'll use a trick. We'll use the client SDK on the server, but it needs the API key.
-    
-    // This is NOT the recommended way for production, but it works within the current project structure.
-    const clientAuth = getAuth(app);
-    const userCredential = await signInWithEmailAndPassword(clientAuth, email, password);
-    const idToken = await userCredential.user.getIdToken();
+    // There's no admin.signInWithPassword. We need to verify the password.
+    // The standard way is to use the client SDK and send the token, but to keep it
+    // in server actions, we can use the REST API.
+    const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
+    const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, returnSecureToken: true }),
+    });
+
+    if (!res.ok) {
+      return { error: 'Incorrect email or password.' };
+    }
+
+    const { idToken } = await res.json();
     const expiresIn = 60 * 60 * 24 * 5 * 1000; // 5 days
     const sessionCookie = await adminAuth.createSessionCookie(idToken, { expiresIn });
     cookies().set('session', sessionCookie, { maxAge: expiresIn, httpOnly: true, secure: true });
 
   } catch (e: any) {
-    return { error: 'Incorrect email or password.' };
+    console.error(e);
+    return { error: 'An unexpected error occurred during login.' };
   }
 
   redirect('/dashboard');
