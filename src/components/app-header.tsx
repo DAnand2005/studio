@@ -1,8 +1,13 @@
+'use client';
+
 import Link from 'next/link';
 import { Button } from './ui/button';
 import { AISpeakLogo } from './icons';
+import { useSession } from './session-provider';
 
 export default function AppHeader() {
+  const { user, loading } = useSession();
+
   return (
     <header className="absolute top-0 z-20 w-full">
       <div className="container mx-auto flex h-20 items-center justify-between px-4 md:px-6">
@@ -21,9 +26,15 @@ export default function AppHeader() {
             Contact
           </Link>
         </nav>
-        <Button asChild variant="secondary" className="bg-white/10 text-white backdrop-blur-sm hover:bg-white/20">
-          <Link href="/dashboard">Go to Dashboard</Link>
-        </Button>
+        {loading ? null : user ? (
+          <Button asChild variant="secondary" className="bg-white/10 text-white backdrop-blur-sm hover:bg-white/20">
+            <Link href="/dashboard">Go to Dashboard</Link>
+          </Button>
+        ) : (
+          <Button asChild variant="secondary" className="bg-white/10 text-white backdrop-blur-sm hover:bg-white/20">
+            <Link href="/login">Login</Link>
+          </Button>
+        )}
       </div>
     </header>
   );

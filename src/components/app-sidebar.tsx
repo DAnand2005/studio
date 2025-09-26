@@ -2,8 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { CalendarClock, Home, PlusCircle, User } from 'lucide-react';
-
+import { CalendarClock, Home, LogOut, PlusCircle, User } from 'lucide-react';
 import {
   Sidebar,
   SidebarHeader,
@@ -13,9 +12,18 @@ import {
   SidebarFooter,
 } from '@/components/ui/sidebar';
 import { AISpeakLogo } from './icons';
+import { useSession } from './session-provider';
+import { logout } from '@/lib/actions';
+import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 
 export function AppSidebar() {
   const pathname = usePathname();
+  const { user } = useSession();
+
+  const getInitials = (name?: string | null) => {
+    if (!name) return 'U';
+    return name.split(' ').map((n) => n[0]).join('');
+  }
 
   return (
     <>
@@ -27,7 +35,7 @@ export function AppSidebar() {
           </Link>
         </div>
       </SidebarHeader>
-      <SidebarMenu>
+      <SidebarMenu className="flex-1">
         <SidebarMenuItem>
           <SidebarMenuButton
             asChild
@@ -68,10 +76,24 @@ export function AppSidebar() {
       <SidebarFooter>
          <SidebarMenu>
             <SidebarMenuItem>
-                <SidebarMenuButton tooltip={{ children: 'Account' }}>
-                    <User />
-                    <span>My Account</span>
-                </SidebarMenuButton>
+                <div className="flex items-center gap-2 p-2">
+                    <Avatar className="h-8 w-8">
+                        <AvatarImage src={user?.photoURL || undefined} alt={user?.displayName || 'User'} />
+                        <AvatarFallback>{getInitials(user?.displayName)}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex flex-col group-data-[collapsible=icon]:hidden">
+                        <span className="text-sm font-semibold truncate">{user?.displayName || 'User'}</span>
+                        <span className="text-xs text-muted-foreground truncate">{user?.email}</span>
+                    </div>
+                </div>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+                <form action={logout}>
+                    <SidebarMenuButton tooltip={{ children: 'Logout' }} className="w-full">
+                        <LogOut />
+                        <span>Logout</span>
+                    </SidebarMenuButton>
+                </form>
             </SidebarMenuItem>
          </SidebarMenu>
       </SidebarFooter>

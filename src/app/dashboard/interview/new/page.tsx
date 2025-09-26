@@ -10,6 +10,8 @@ import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertCircle, CheckCircle, Loader2 } from 'lucide-react';
 import Link from 'next/link';
+import { useSession } from '@/components/session-provider';
+import { useEffect, useState } from 'react';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -30,6 +32,14 @@ function SubmitButton() {
 export default function NewInterviewPage() {
   const initialState = { error: undefined, success: false };
   const [state, dispatch] = useActionState(scheduleInterview, initialState);
+  const { user } = useSession();
+  const [email, setEmail] = useState('');
+
+  useEffect(() => {
+    if (user?.email) {
+      setEmail(user.email);
+    }
+  }, [user]);
 
   return (
     <div className="flex min-h-screen w-full flex-col items-center justify-center bg-muted/40 p-4">
@@ -45,7 +55,7 @@ export default function NewInterviewPage() {
              <div className="flex flex-col items-center justify-center space-y-4 rounded-lg border border-dashed bg-muted/50 p-8 text-center">
                 <CheckCircle className="h-12 w-12 text-green-500" />
                 <h3 className="text-xl font-semibold">Interview Scheduled!</h3>
-                <p className="text-muted-foreground">You'll receive an email reminder. You can see your upcoming interviews on your schedule page.</p>
+                <p className="text-muted-foreground">You'll receive a confirmation email shortly. You can see your upcoming interviews on your schedule page.</p>
                 <div className="flex gap-4">
                     <Button asChild>
                         <Link href="/dashboard/schedule">View Schedule</Link>
@@ -69,7 +79,7 @@ export default function NewInterviewPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="email">Email for Reminder</Label>
-                <Input id="email" name="email" type="email" placeholder="you@example.com" required />
+                <Input id="email" name="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required />
               </div>
               
               {state?.error && (

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { UploadCloud, Bot, FileText, Star } from 'lucide-react';
+import { UploadCloud, Bot, Star } from 'lucide-react';
 import AppHeader from '@/components/app-header';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 
@@ -58,11 +58,11 @@ export default function Home() {
                   <div className="rounded-full bg-primary p-3">
                     <UploadCloud className="h-6 w-6 text-primary-foreground" />
                   </div>
-                  <CardTitle>1. Upload Your Resume</CardTitle>
+                  <CardTitle>1. Schedule Interview</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground">
-                    Provide your resume and optionally a job description. Our AI parses your documents to tailor the interview questions specifically for you.
+                    Book a slot for your interview. We'll email you a reminder 3 hours before.
                   </p>
                 </CardContent>
               </Card>
