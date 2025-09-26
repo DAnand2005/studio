@@ -3,9 +3,9 @@
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { adminAuth } from '@/lib/firebase-admin';
-import { generateInterviewQuestions } from './flows/generate-interview-questions';
-import { provideInterviewFeedback, type ProvideInterviewFeedbackOutput } from './flows/provide-interview-feedback';
-import { sendConfirmationEmail } from './flows/send-confirmation-email';
+import { generateInterviewQuestions } from '@/ai/flows/generate-interview-questions';
+import { provideInterviewFeedback, type ProvideInterviewFeedbackOutput } from '@/ai/flows/provide-interview-feedback';
+import { sendConfirmationEmail } from '@/ai/flows/send-confirmation-email';
 import { z } from 'zod';
 
 export async function createSession(idToken: string) {
